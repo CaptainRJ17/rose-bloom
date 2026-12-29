@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17070f">
+<meta name="description" content="A blooming rose and a little love note, just for you.">
+<title>A Rose for Jaan</title>
+<style>
+:root{color-scheme:dark;--cream:#fae6df;--rose:#f6afb7;--muted:#d4a5a7}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#16080d}
+body{color:var(--cream);font-family:Georgia,'Times New Roman',serif;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,#39101d 0%,#210b14 42%,#10070b 83%);overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 48%,#07030685 100%);z-index:0}
+main{z-index:1;width:min(100%,620px);min-height:100svh;padding:clamp(24px,4.3vh,48px) 24px 26px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+header{margin:0 0 4px;position:relative}
+.eyebrow{font-family:system-ui,sans-serif;text-transform:uppercase;font-size:12px;letter-spacing:.25em;color:#e3aaa9;margin:0 0 10px}
+h1{font-size:clamp(42px,7.4vw,66px);font-weight:400;line-height:1.06;letter-spacing:-.05em;margin:0;text-shadow:0 3px 28px #fbb0bb21}
+h1 em{font-weight:400;color:#f8b8bd}
+.stage{width:min(100%,450px);height:clamp(310px,55svh,525px);position:relative;isolation:isolate}
+canvas{width:100%;height:100%;display:block}
+.note{position:relative;max-width:460px;margin:-9px auto 0;min-height:132px;display:flex;flex-direction:column;justify-content:center;opacity:0;transform:translateY(8px);transition:opacity 1.5s ease,transform 1.5s ease}
+.note.visible{opacity:1;transform:translateY(0)}
+.note p{font-size:clamp(19px,4.5vw,24px);line-height:1.45;margin:0;color:#f4d9d4;font-style:italic}
+.note .sign{font-size:15px;font-style:normal;letter-spacing:.035em;color:#efb6be;margin-top:13px}
+.actions{margin-top:8px;display:flex;justify-content:center;gap:10px;align-items:center}
+button{border:1px solid #d7929755;border-radius:999px;background:#ffffff08;color:#f3cac7;font:500 13px/1.2 system-ui,sans-serif;letter-spacing:.03em;padding:12px 19px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;cursor:pointer;transition:background .2s,border-color .2s}
+button:hover{background:#eb98a520;border-color:#e8b5bb9c}button:focus-visible{outline:2px solid #ffd5d7;outline-offset:4px}
+button svg{width:16px;height:16px}
+@media(max-height:710px){main{justify-content:flex-start;padding-top:22px}.stage{height:clamp(280px,52svh,450px)}.note{min-height:100px}.note p{font-size:18px}.eyebrow{margin-bottom:5px}}
+@media(prefers-reduced-motion:reduce){.note{transition:none}button{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header><p class="eyebrow">A little something for you</p><h1>For you, <em>Jaan.</em></h1></header>
+<div class="stage"><canvas id="rose" role="img" aria-label="A red rose grows from its stem and slowly opens its layered petals."></canvas></div>
+<section class="note" id="note" aria-live="polite">
+<p>“If I could give you a rose every time you crossed my mind, you’d have a garden that never stops blooming.”</p>
+<p class="sign">I loves you. ❤️</p>
+</section>
+<div class="actions"><button id="replay" type="button" aria-label="Replay the rose blooming animation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 12V5m0 7h7"/></svg>Bloom again</button></div>
+</main>
+<script>
+"use strict";
+const canvas=document.getElementById('rose'), ctx=canvas.getContext('2d'), note=document.getElementById('note');
+const W=440,H=535, CX=220, CY=206;
+let width=440,height=535,dpr=1,start=performance.now(),frame=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
+function rng(seed){return ()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
+const rand=rng(101);
+const petals=[];
+const layers=[
+  {n:8,r:139,h:16,base:10,span:0.66,delay:0.85,colour:0},
+  {n:7,r:108,h:37,base:8,span:0.70,delay:0.55,colour:1},
+  {n:6,r:78,h:51,base:6,span:0.79,delay:0.30,colour:2},
+  {n:5,r:54,h:63,base:4,span:0.94,delay:0.10,colour:3},
+  {n:4,r:32,h:69,base:3,span:1.12,delay:0,colour:4}
+];
+layers.forEach((l,k)=>{
+  for(let i=0;i<l.n;i++){
+    petals.push({...l,k,angle:i*2*Math.PI/l.n+k*.91+.12*(rand()-.5),
+      delay:l.delay+i*.065+(rand()-.5)*.06,
+      r:l.r*(.94+.12*rand()),h:l.h*(.91+.18*rand()),
+      phase:rand()*6.283, shade:rand(),skew:(rand()-.5)*.25});
+  }
+});
+const motes=Array.from({length:36},()=>({x:40+rand()*360,y:20+rand()*475,s:.45+rand()*1.65,p:rand()*6.28,v:3+rand()*11}));
+function resize(){
+  const r=canvas.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,2.5);
+  width=r.width;height=r.height;canvas.width=Math.max(1,Math.round(width*dpr));canvas.height=Math.max(1,Math.round(height*dpr));
+}
+new ResizeObserver(resize).observe(canvas);resize();
+
+function project(x,y,h){const tilt=.58;return {x:CX+x,y:CY+y*Math.sin(tilt)-h*Math.cos(tilt),depth:y*Math.cos(tilt)+h*Math.sin(tilt)}}
+function petalPoint(p,u,v,q){
+  // Each petal begins narrow and nearly vertical, then opens radially.
+  const rBud=13+7*p.k;
+  const rMax=rBud+(p.r-rBud)*q;
+  const hMax=78+(p.h-78)*q;
+  const r=p.base+(rMax-p.base)*Math.pow(v,.86);
+  const width=Math.pow(Math.sin(Math.PI*v*.76),.82)*p.span*(.55+.45*q);
+  const angle=p.angle+u*width+p.skew*v+.062*Math.sin(v*5+p.phase);
+  const curl=v*v*v*(4+12*q)*Math.cos(u*Math.PI*.95);
+  const rimRipple=3.4*q*Math.sin(u*5+p.phase)*Math.pow(v,6);
+  const h=5+(hMax-5)*Math.sin(v*Math.PI*.5)+
+       (1-u*u)*Math.sin(v*Math.PI)*10 - curl+rimRipple;
+  return project(r*Math.cos(angle),r*Math.sin(angle),h);
+}
+function pathPoints(pts,close=true){
+  ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);
+  if(close)ctx.closePath();
+}
+function drawPetal(p,q,alpha){
+  const pts=[];
+  for(let i=0;i<=28;i++)pts.push(petalPoint(p,-1,i/28,q));
+  for(let i=1;i<=48;i++)pts.push(petalPoint(p,-1+2*i/48,1,q));
+  for(let i=27;i>=0;i--)pts.push(petalPoint(p,1,i/28,q));
+  let b=petalPoint(p,0,.04,q), tip=petalPoint(p,0,1,q);
+  // Directional interior shadows and rich ruby highlights, with lighter rolled lips.
+  const f=.60+.30*Math.sin(p.angle-0.7)+p.shade*.10;
+  const light=clamp(f);
+  let g=ctx.createLinearGradient(b.x,b.y,tip.x,tip.y);
+  const k=p.k;
+  g.addColorStop(0,'#26020b');
+  g.addColorStop(.26,`rgb(${Math.round(77+48*light)},${Math.round(3+9*light)},${Math.round(20+8*light)})`);
+  g.addColorStop(.64,`rgb(${Math.round(152+67*light+k*3)},${Math.round(9+26*light)},${Math.round(37+29*light)})`);
+  g.addColorStop(.88,`rgb(${Math.round(186+58*light)},${Math.round(19+45*light)},${Math.round(53+29*light)})`);
+  g.addColorStop(1,`rgb(${Math.round(137+70*light)},${Math.round(6+21*light)},${Math.round(31+31*light)})`);
+  ctx.save();ctx.globalAlpha=alpha;
+  pathPoints(pts);ctx.fillStyle=g;ctx.fill();
+  ctx.strokeStyle='#360510';ctx.lineWidth=.8;ctx.stroke();
+  // Soft folded surface and satin-like radial sheen.
+  ctx.save();ctx.clip();
+  const glow=ctx.createRadialGradient(tip.x-12,tip.y-10,1,tip.x-3,tip.y+3,Math.max(23,p.r*.68));
+  glow.addColorStop(0,`rgba(255,147,145,${.19+.12*light})`);
+  glow.addColorStop(.55,'rgba(236,49,72,.06)');glow.addColorStop(1,'rgba(200,0,40,0)');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+  for(let line=0;line<8;line++){
+    let u=-.78+line*.22;
+    const ridge=[];for(let i=0;i<25;i++){let v=.30+i*.027;ridge.push(petalPoint(p,u*(.4+.6*v)+.018*Math.sin(v*11+line),v,q))}
+    pathPoints(ridge,false);ctx.strokeStyle=line%2?'rgba(255,151,154,.035)':'rgba(35,0,8,.055)';ctx.lineWidth=1;ctx.stroke();
+  }
+  ctx.restore();
+  const rim=[];for(let i=0;i<=48;i++)rim.push(petalPoint(p,-1+2*i/48,1,q));
+  pathPoints(rim,false);ctx.strokeStyle=`rgba(255,149,154,${.25+.35*light})`;ctx.lineWidth=1.1;ctx.stroke();
+  // Narrow reflected highlight just inside the curled edge.
+  const lip=[];for(let i=0;i<=32;i++)lip.push(petalPoint(p,-.89+1.78*i/32,.962,q));
+  pathPoints(lip,false);ctx.strokeStyle=`rgba(255,172,173,${.10+.12*light})`;ctx.lineWidth=1.2;ctx.stroke();
+  ctx.restore();
+}
+
+function stemProgress(p){
+  const grad=ctx.createLinearGradient(200,0,240,0);grad.addColorStop(0,'#17311f');grad.addColorStop(.48,'#82a463');grad.addColorStop(.7,'#3f7340');grad.addColorStop(1,'#17311f');
+  const coords=[];for(let i=0;i<=80;i++){let t=i/80*p;coords.push({x:220-13*Math.sin(t*Math.PI)+8*Math.sin(t*5.1),y:514-309*t})}
+  pathPoints(coords,false);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#132e24';ctx.lineWidth=7;ctx.stroke();ctx.strokeStyle=grad;ctx.lineWidth=4.5;ctx.stroke();
+  return coords[coords.length-1];
+}
+function leaf(x,y,dir,size,grow){
+  if(grow<=0)return;
+  ctx.save();ctx.translate(x,y);ctx.scale(dir*size*grow,size*grow);ctx.rotate(-.12);
+  const grad=ctx.createLinearGradient(0,-44,18,18);grad.addColorStop(0,'#567e40');grad.addColorStop(.49,'#294d32');grad.addColorStop(1,'#12281e');
+  ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(21,-37,65,-65,109,-59);ctx.bezierCurveTo(83,-18,61,14,0,0);ctx.fillStyle=grad;ctx.fill();
+  ctx.strokeStyle='#6c9657';ctx.lineWidth=.7;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(2,-1);ctx.quadraticCurveTo(55,-30,103,-56);ctx.strokeStyle='#9cb17b88';ctx.lineWidth=1.2;ctx.stroke();
+  for(let k=1;k<6;k++){let v=k/7,xx=v*99,yy=-v*53;ctx.beginPath();ctx.moveTo(xx,yy);ctx.quadraticCurveTo(xx+4,yy-13,xx+9,yy-18);ctx.moveTo(xx,yy);ctx.quadraticCurveTo(xx+10,yy+10,xx+20,yy+11);ctx.strokeStyle='#8fac6e4a';ctx.lineWidth=.8;ctx.stroke()}
+  ctx.restore();
+}
+function sepal(open){
+  ctx.save();ctx.globalAlpha=clamp(open);
+  for(let i=0;i<5;i++){let a=i*2*Math.PI/5+.3;let p0=project(8*Math.cos(a),8*Math.sin(a),-18),p1=project(50*Math.cos(a),50*Math.sin(a),3),p2=project(30*Math.cos(a+.40),30*Math.sin(a+.40),-1),p3=project(30*Math.cos(a-.4),30*Math.sin(a-.4),-1);
+    const g=ctx.createLinearGradient(p0.x,p0.y,p1.x,p1.y);g.addColorStop(0,'#1d3723');g.addColorStop(1,'#7e9654');
+    ctx.beginPath();ctx.moveTo(p0.x,p0.y);ctx.quadraticCurveTo(p2.x,p2.y,p1.x,p1.y);ctx.quadraticCurveTo(p3.x,p3.y,p0.x,p0.y);ctx.fillStyle=g;ctx.fill()}
+  ctx.restore();
+}
+function render(now){
+  const t=reduce?9:(now-start)/1000;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+  const scale=Math.min(width/W,height/H), dx=(width-W*scale)/2,dy=(height-H*scale)/2;
+  ctx.translate(dx,dy);ctx.scale(scale,scale);
+  let halo=ctx.createRadialGradient(CX,160,8,CX,185,180);halo.addColorStop(0,'rgba(171,37,62,.15)');halo.addColorStop(1,'rgba(150,22,51,0)');ctx.fillStyle=halo;ctx.fillRect(0,0,W,H);
+  motes.forEach(m=>{let x=m.x+Math.sin(t*.55+m.p)*10,y=((m.y-t*m.v*.68+5400)%500)+10,opacity=(.16+.2*(1+Math.sin(t*1.1+m.p)))*ease(t/1.8);ctx.globalAlpha=opacity;ctx.fillStyle='#f2c5a4';ctx.beginPath();ctx.arc(x,y,m.s,0,Math.PI*2);ctx.fill()});ctx.globalAlpha=1;
+  const stem=ease(t/1.8);stemProgress(stem);
+  leaf(214,426,-1,.86,ease((t-.50)/1.18));
+  leaf(210,366,1,1.02,ease((t-.87)/1.20));
+  leaf(211,311,-1,.68,ease((t-1.3)/1.25));
+  const alpha=ease((t-1.2)/.65);
+  if(alpha>0){
+    sepal(alpha);
+    const grow=ease((t-1.25)/1.05);
+    const ordered=petals.map(p=>{
+      const q=ease((t-2.0-p.delay)/3.55);
+      const depth=petalPoint(p,0,.75,q).depth;
+      return {p,q,depth};
+    }).sort((a,b)=>a.depth-b.depth);
+    ctx.save();ctx.translate(CX,CY);ctx.scale(.16+.84*grow,.16+.84*grow);ctx.translate(-CX,-CY);
+    // Core initially closed, petals gradually fan outward from it.
+    ordered.forEach(({p,q})=>drawPetal(p,q,alpha));
+    ctx.restore();
+  }
+  if(t>6.3)note.classList.add('visible');
+  else note.classList.remove('visible');
+  frame=requestAnimationFrame(render);
+}
+function restart(){start=performance.now();note.classList.remove('visible')}
+document.getElementById('replay').addEventListener('click',restart);
+frame=requestAnimationFrame(render);
+</script>
+</body>
+</html>
